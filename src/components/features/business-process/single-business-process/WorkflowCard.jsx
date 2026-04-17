@@ -1,9 +1,16 @@
 import React from 'react';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
 import upperFirst from 'lodash.upperfirst';
 import { useNavigate, useParams } from 'react-router-dom';
 import GradientSpinner from '@/components/elements/loading/GradientSpinner';
+
+const getInitials = (name = '') => {
+	return name
+		.split(/\s+/)
+		.filter(Boolean)
+		.slice(0, 2)
+		.map((w) => w[0].toUpperCase())
+		.join('');
+};
 
 const WorkflowCard = ({
 	workflow,
@@ -27,7 +34,6 @@ const WorkflowCard = ({
 		normalizedStatus.includes('PROCESSING') ||
 		normalizedStatus === 'CODE_PROCESSING';
 
-	// Show loader for any non-active/non-inactive/non-processed states
 	const showLoader = !(
 		isActive ||
 		isInactive ||
@@ -35,19 +41,6 @@ const WorkflowCard = ({
 	);
 
 	const clickable = !isProcessing && !isFailed;
-
-	const cardClass =
-		isFailed || isInactive
-			? 'bg-gray-50 text-gray-600'
-			: 'bg-purple-2 text-primary80';
-
-	// Tag badges should keep their normal color unless the workflow is active.
-	const tagBadgeClass = isActive
-		? 'bg-primary4 text-primary60'
-		: 'bg-misc-black4 text-black60';
-
-	// Status badge should use the same styling as other tags (do not change color on failed)
-	const statusBadgeClass = tagBadgeClass;
 
 	const workflowType = workflow?.data?.type?.toUpperCase();
 	const isSqlWorkflow = workflowType === 'SQL_WORKFLOW';
@@ -64,88 +57,117 @@ const WorkflowCard = ({
 		.map((s) => upperFirst(s.toLowerCase()))
 		.join(' ');
 
+	const initials = getInitials(workflow.name);
+
 	return (
-		<Card
+		<div
 			ref={highlightedRef}
-			className={`mb-4 ${cardClass} hover:bg-[#F9F6FD]/80 border-[0.093rem] ${clickable ? 'cursor-pointer' : 'cursor-not-allowed opacity-95'} ${
+			className={`rounded-2xl border bg-white px-6 py-5 flex flex-col gap-4 transition-all h-full ${
+				clickable
+					? 'cursor-pointer hover:shadow-sm'
+					: 'cursor-not-allowed opacity-80'
+			} ${
 				isHighlightVisible
-					? 'border-primary animate-highlight-border'
-					: 'border-primary16/0 hover:border-primary16'
+					? 'border-[#6a12cd]'
+					: 'border-[rgba(106,18,205,0.12)] hover:border-[rgba(106,18,205,0.25)]'
 			}`}
 			onClick={() => handleCardClick(workflow.external_id)}
 		>
-			<CardContent className="p-4">
-				<div className="flex items-start gap-12 w-full">
-					<div className="flex items-start gap-4 flex-1 min-w-0">
-						<span className="material-symbols-outlined text-3xl">
-							splitscreen_add
-						</span>
-						<div className="flex flex-col gap-1 min-w-0">
-							<div className="flex items-center gap-6">
-								<p
-									className="text-base font-medium truncate"
-									title={upperFirst(workflow.name)}
-								>
-									{upperFirst(workflow.name)}
-								</p>
-								{isSqlWorkflow && (
-									<div className="flex items-center shrink-0">
-										<span className="flex items-center gap-1.5 px-3 py-1.5 bg-green-50 text-green-700 text-xs font-semibold rounded-full">
-											<span className="size-2 bg-green-600 rounded-full animate-pulse"></span>
-											Live
-										</span>
-									</div>
-								)}
-							</div>
-							<p
-								className="mb-1 text-sm truncate"
-								title={upperFirst(workflow.description)}
-							>
-								{upperFirst(workflow.description)}
-							</p>
-							<div className="flex gap-2">
-								{workflow.tags.map((tag, index) => (
-									<Badge
-										key={index}
-										variant="outline"
-										className={`px-2 py-[0.125rem] text-xs font-medium ${tagBadgeClass} border-none`}
-									>
-										{upperFirst(tag)}
-									</Badge>
-								))}
-								<Badge
-									variant="outline"
-									className={`flex justify-center text-xs items-center border-none font-medium ${statusBadgeClass}`}
-								>
-									{statusLabel}
-									<span className="material-symbols-outlined text-base">
-										keyboard_arrow_down
-									</span>
-								</Badge>
-							</div>
-						</div>
-					</div>
+			{/* Top row: icon + name + action */}
+			<div className="flex items-center gap-4">
+				{/* Initials badge */}
+				<div
+					className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 text-sm font-bold"
+					style={{
+						backgroundColor: 'rgba(106,18,205,0.04)',
+						color: 'rgba(38,6,74,0.8)',
+					}}
+				>
+					{initials}
+				</div>
 
-					<div className="flex items-center gap-3 shrink-0">
+				{/* Name + badges */}
+				<div className="flex-1 min-w-0">
+					<div className="flex items-center gap-2 flex-wrap">
+						<p
+							className="font-semibold truncate"
+							style={{
+								fontSize: '14px',
+								lineHeight: '20px',
+								color: 'rgba(38,6,74,0.8)',
+							}}
+							title={upperFirst(workflow.name)}
+						>
+							{upperFirst(workflow.name)}
+						</p>
+						{isSqlWorkflow && (
+							<span className="flex items-center gap-1.5 px-2.5 py-0.5 bg-green-50 text-green-700 text-xs font-semibold rounded-full shrink-0">
+								<span className="size-1.5 bg-green-600 rounded-full animate-pulse" />
+								Live
+							</span>
+						)}
 						{isFailed ? (
-							<div className="flex items-center gap-2 text-red-600">
-								<span className="material-symbols-outlined text-2xl">
+							<div className="flex items-center gap-1.5 text-red-500 text-xs font-medium shrink-0">
+								<span className="material-symbols-outlined text-base">
 									error
 								</span>
-								<span className="text-sm">{statusLabel}</span>
+								{statusLabel}
 							</div>
 						) : showLoader ? (
-							<div className="flex items-center gap-4">
-								<GradientSpinner size={20} />
-								<span className="text-primary80 font-medium text-sm">
-									Workflow under processing...
+							<div className="flex items-center gap-1.5 shrink-0">
+								<GradientSpinner size={14} />
+								<span className="text-[#26064A80] text-xs font-medium">
+									Processing...
 								</span>
 							</div>
-						) : null}
+						) : (
+							<div
+								className="px-2.5 py-0.5 rounded-full text-xs font-medium shrink-0"
+								style={{
+									backgroundColor: 'rgba(106,18,205,0.06)',
+									color: '#6a12cd',
+								}}
+							>
+								{statusLabel}
+							</div>
+						)}
 					</div>
 				</div>
-			</CardContent>
-		</Card>
+			</div>
+
+			{/* Description — full width below icon row */}
+			{workflow.description && (
+				<p
+					className="w-full overflow-hidden line-clamp-2"
+					style={{
+						color: 'rgba(38,6,74,0.4)',
+						fontSize: '12px',
+						lineHeight: '16px',
+					}}
+					title={upperFirst(workflow.description)}
+				>
+					{upperFirst(workflow.description)}
+				</p>
+			)}
+
+			{/* Tags row */}
+			{workflow.tags?.length > 0 && (
+				<div className="flex items-center gap-2 flex-wrap mt-auto">
+					{workflow.tags.map((tag, index) => (
+						<span
+							key={index}
+							className="px-2.5 py-0.5 rounded-full text-xs font-medium"
+							style={{
+								backgroundColor: 'rgba(106,18,205,0.04)',
+								color: '#6a12cd',
+							}}
+						>
+							{upperFirst(tag)}
+						</span>
+					))}
+				</div>
+			)}
+		</div>
 	);
 };
 

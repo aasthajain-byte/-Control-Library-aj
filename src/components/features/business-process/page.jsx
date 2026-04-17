@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import EmptyState from '@/components/elements/EmptyState';
 import { getBusinessProcesses } from './service/workflow.service';
@@ -10,20 +9,6 @@ import BusinessProcessCard from './BusinessProcessCard';
 import { logError } from '@/lib/logger';
 import useInfiniteScroll from '@/hooks/useInfiniteScroll';
 
-const SearchBar = ({ value, onChange }) => (
-	<div className="flex items-center bg-white border rounded-[52px] h-11 pl-4 pr-6 transition-width duration-300 w-[18.75rem]">
-		<i className="bi-search text-primary40 me-2"></i>
-		<Input
-			placeholder="Search"
-			className={cn(
-				'border-none rounded-sm px-0 text-primary40 font-medium bg-white',
-			)}
-			value={value}
-			onChange={onChange}
-		/>
-	</div>
-);
-
 const EmptyStateWrapper = ({ config }) => (
 	<div className="flex justify-center">
 		<EmptyState className="h-full" config={config} />
@@ -31,8 +16,9 @@ const EmptyStateWrapper = ({ config }) => (
 );
 
 const BusinessProcessPage = () => {
-	const [search, setSearch] = useState('');
-	const [debouncedSearch, setDebouncedSearch] = useState('');
+	const [searchParams] = useSearchParams();
+	const search = searchParams.get('search') || '';
+	const [debouncedSearch, setDebouncedSearch] = useState(search);
 	const navigate = useNavigate();
 
 	// Debounce the search
@@ -87,42 +73,115 @@ const BusinessProcessPage = () => {
 		comingSoonText: 'Custom process creation coming soon...',
 	};
 
+	const totalProcesses = businessProcesses?.length ?? 0;
+	const avgCoverage =
+		totalProcesses > 0
+			? Math.round(
+					businessProcesses.reduce(
+						(sum, p) => sum + (p.control_count ?? 0),
+						0,
+					) / totalProcesses,
+				)
+			: 0;
+	const belowThreshold =
+		businessProcesses?.filter((p) => (p.control_count ?? 0) < 60).length ?? 0;
+
 	return (
-		<div className="h-full w-full flex flex-col px-8">
-			<header className="max-w-full flex-none mb-6">
-				<h1 className="text-2xl font-semibold text-primary80">
-					Business Process
-				</h1>
-				<p className="text-primary40 text-sm">
-					Manage, view and edit your workflows
-				</p>
-			</header>
-
-			<section className="max-w-full flex-1 border-2 mb-4 border-primary8 bg-misc-offWhite shadow-1xl rounded-lg">
-				<div className="p-4 mt-2 flex flex-row justify-between gap-4">
-					<SearchBar
-						value={search}
-						onChange={(e) => setSearch(e.target.value)}
-					/>
-					{/* <Button
-						className="rounded-lg hover:bg-purple-100 hover:text-white hover:opacity-80"
-						disabled
-					>
-						Create New Process
-					</Button> */}
+		<div
+			className="h-full w-full flex flex-col pb-6 pt-6"
+			style={{ paddingLeft: '200px', paddingRight: '200px' }}
+		>
+			{/* AI Coverage Banner */}
+			{!isLoading && totalProcesses > 0 && (
+				<div
+					className="banner-animated-gradient flex items-center justify-between border border-[rgba(38,6,74,0.1)] rounded-2xl px-5 py-4 mb-6"
+					style={{
+						background:
+							'linear-gradient(to left, #ffffff, rgba(106,18,205,0.04))',
+					}}
+				>
+					<div className="flex items-center gap-4">
+						<div
+							className="flex items-center justify-center w-11 h-11 rounded-xl flex-shrink-0"
+							style={{ backgroundColor: '#6a12cd' }}
+						>
+							<svg
+								width="22"
+								height="22"
+								viewBox="0 0 24 24"
+								fill="none"
+								xmlns="http://www.w3.org/2000/svg"
+							>
+								<path
+									d="M12 2L13.5 8.5L20 10L13.5 11.5L12 18L10.5 11.5L4 10L10.5 8.5L12 2Z"
+									fill="white"
+								/>
+								<path
+									d="M19 14L19.75 17.25L23 18L19.75 18.75L19 22L18.25 18.75L15 18L18.25 17.25L19 14Z"
+									fill="white"
+									opacity="0.7"
+								/>
+								<path
+									d="M5 2L5.5 4.5L8 5L5.5 5.5L5 8L4.5 5.5L2 5L4.5 4.5L5 2Z"
+									fill="white"
+									opacity="0.7"
+								/>
+							</svg>
+						</div>
+						<div>
+							<p className="text-sm font-semibold text-[#26064A]">
+								AI Coverage Analysis
+							</p>
+							<p className="text-xs text-gray-500 mt-0.5">
+								{belowThreshold} process
+								{belowThreshold !== 1 ? 'es' : ''} are below 60%
+								control coverage.{' '}
+								<span
+									className="font-medium cursor-pointer hover:underline"
+									style={{ color: '#6a12cd' }}
+								>
+									View recommendations
+								</span>
+							</p>
+						</div>
+					</div>
+					<div className="flex items-center gap-8">
+						<div className="text-right">
+							<p className="text-lg font-bold text-[#26064A]">
+								{totalProcesses}
+							</p>
+							<p className="text-[10px] font-medium text-gray-400 uppercase tracking-wide">
+								Processes
+							</p>
+						</div>
+						<div className="text-right">
+							<p
+								className="text-lg font-bold"
+								style={{ color: '#6a12cd' }}
+							>
+								{avgCoverage}%
+							</p>
+							<p className="text-[10px] font-medium text-gray-400 uppercase tracking-wide">
+								Avg Coverage
+							</p>
+						</div>
+					</div>
 				</div>
+			)}
 
-				<div className="px-4 py-2 mb-4 overflow-y-auto max-h-[calc(100vh-16.875rem)]">
+			<section className="max-w-full flex-1">
+				<div className="overflow-y-auto max-h-[calc(100vh-7rem)]">
 					{isLoading ? (
 						<BusinessProcessPageSkeleton />
 					) : businessProcesses.length === 0 ? (
 						<EmptyStateWrapper config={emptyStateConfig} />
 					) : (
-						<div className="grid grid-cols-3 gap-4">
-							{businessProcesses.map((process) => (
+						<div className="grid grid-cols-2 gap-6">
+							{businessProcesses.map((process, index) => (
 								<BusinessProcessCard
 									key={process.external_id}
 									process={process}
+									index={index}
 									onClick={() =>
 										handleCardClick(process.external_id)
 									}
